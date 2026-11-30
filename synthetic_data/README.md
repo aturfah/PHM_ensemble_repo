@@ -68,7 +68,7 @@ scripts:
 make analysis M=10 RHO=0.5
 ```
 
-Defaults are `M=5, RHO=1.0`, matching `fit_phm_ensemble()`'s own
+Defaults are `M=5, RHO=1.0`, matching `PHM::fitPHMEnsemble()`'s own
 defaults -- also what you get running any single
 `analysis_scripts/*_analysis.R` directly with no arguments.
 
@@ -195,15 +195,25 @@ Six analysis scripts (01-06, mirroring the simulation scripts) plus
 `double_ring_of_cliques_analysis.R`, plus the shared library
 `methods_lib.R` they all `source()`.
 
+The PHM ensemble is fit by the PHM package itself (`fitPHMEnsemble()`,
+which needs a PHM version that includes the ensemble functions; `make
+check` verifies this). `methods_lib.R` holds the baseline methods,
+`phm_partition()` (turns a PHM fit into a point-level partition), the
+`--M=`/`--rho=` argument parser and the ARI table printer. Earlier
+versions of `methods_lib.R` carried their own copy of the ensemble fitter
+(`fit_phm_ensemble()`); the package function is the same algorithm with
+the same defaults and the same random-number use, and gives identical
+fits.
+
 Each of the 01-06 scripts runs PHM (the ensemble fit,
-`fit_phm_ensemble(X, M = ens_args$M, rho = ens_args$rho, label = label)`
+`fitPHMEnsemble(X, M = ens_args$M, rho = ens_args$rho, label = label)`
 -- `G` left at its own default and auto-extended as needed) alongside
 seven baseline methods (k-means++, Ward and single-linkage hierarchical
 clustering, mclust, HDBSCAN, Leiden, OPTICS) on its dataset and prints
 the resulting ARI table.
 
 `double_ring_of_cliques_analysis.R` is different in three ways: it
-calls `fit_phm_ensemble()` too (same defaults, same `--M=`/`--rho=`
+calls `fitPHMEnsemble()` too (same defaults, same `--M=`/`--rho=`
 overrides), but only compares PHM against Leiden, not the full
 7-baseline suite; it reports ARI at *both* levels of ground truth (fine
 = 36 cliques, coarse = 2 rings) as two separate tables, since this is

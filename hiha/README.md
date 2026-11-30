@@ -1,23 +1,188 @@
-# Human Immune Health Atlas Analysis Scripts
+# **PHM-Ensemble Analysis of HIHA Data**
 
-Code provided to replicate the Human Immune Health Atlas (HIHA) analysis. Generally to run please execute scripts in the following order. Please see the MNIST folder for information on setting up the environment and installing the necessary packages.
 
-**Make sure to set the `R_HOME` environment variable in `config.py`**
+
+
+## 1. Download HIHA data
+
+
+### Source
+
+[Immune Health Atlas — scRNA-seq Data](https://apps.allenimmunology.org/aifi/resources/imm-health-atlas/downloads/scrna/)
+
+### Steps
+
+1. Open the page above in a browser.
+2. In the file table, find the row for **`human_immune_health_atlas_full.h5ad`** — listed as "All cells in the Immune Health Atlas," 108 subjects, 1,821,725 cells, ~40 GB.
+3. Click its **"Download File"** link.
+4. Confirm in your browser whether any login or terms-of-use step appears — none was visible when this page was checked, but that should be verified directly since it wasn't tested end-to-end.
+
+### File details
+
+| Field | Value |
+|---|---|
+| File name | `human_immune_health_atlas_full.h5ad` |
+| Subjects | 108 |
+| Cells | 1,821,725 |
+| Size | ~40 GB |
+| Format | AnnData (`.h5ad`), self-contained — no separate metadata or checksum file |
+
+
+
+
+## 2. Extracting HIHA clustering data
+
+
+### 2.1 Files
+
+| File | Size | Description |
+|---|---|---|
+| `human_immune_health_atlas_full.h5ad` | 42.8 GB | Source file. Full AnnData object: 1,821,725 cells x 1,236 genes (processed `X`), plus `raw/X` (33,538-gene raw counts), precomputed neighbor graph (`obsp`), PCA/Harmony/UMAP embeddings (`obsm`), and 31 `obs` metadata columns. Covers 108 subjects across 3 cohorts (BR1, BR2, UP1). |
+| `extract_pcs_for_clustering.py` | 4.4 KB | Script that builds the extract below from the source file. |
+| `human_immune_health_atlas_30pcs_clustering.h5ad` | 297.5 MB | Extract: cell ID + 3-level annotations + 30 PCs, ready to hand to a clustering algorithm. |
+
+
+
+### 2.2 Output file content
+
+Extracted outputfile : `human_immune_health_atlas_30pcs_clustering.h5ad`
+
+`AnnData` object, 1,821,725 cells x 30 variables.
+
+- **`X`** (float32, 1,821,725 x 30): the first 30 components of the source
+  file's `obsm['X_pca_harmony']` (Harmony batch-corrected PCA). This matches
+  exactly what the source file's own saved Leiden/UMAP clustering used
+  (source `uns/neighbors/params`: `use_rep='X_pca_harmony'`, `n_pcs=30`,
+  `n_neighbors=50`, `metric='euclidean'`, `random_state=0`). `adata.X` is
+  ready to pass directly to a clustering algorithm, or via
+  `sc.pp.neighbors(adata, use_rep='X')` in scanpy.
+- **`obs` index** (`barcodes`): the cell ID, 32-character barcode string,
+  identical to the source file's own obs index.
+- **`obs` columns** — three annotation levels, all fully populated (0
+  missing across all 1,821,725 cells, verified at extraction time):
+  - `AIFI_L1` — 9 categories (coarsest; e.g. T cell, Monocyte, B cell, NK
+    cell, DC, Platelet, Erythrocyte, Progenitor cell, ILC)
+  - `AIFI_L2` — 29 categories (mid resolution)
+  - `AIFI_L3` — 71 categories (finest; matches the atlas paper's reported
+    71 immune cell subsets)
+- **`uns`** — provenance metadata: source file path, which embedding and
+  how many PCs were pulled, and a note on what was dropped (see below).
+
+
+
+### 2.3 Regenerating or changing the extract
 
 ```
-sh setup_symlinks.sh
-Rscript density_estimation.R
-python profile_phm.py
-python generate_visualizations.py
+python3 extract_pcs_for_clustering.py <input.h5ad> <output.h5ad> [n_pcs]
 ```
 
-Please download the full HIHA scRNA dataset from the [Allen Institute Website](https://apps.allenimmunology.org/aifi/resources/imm-health-atlas/downloads/scrna/).
+`n_pcs` defaults to 30. To pull a different number of Harmony PCs (up to
+the 50 stored in the source file), e.g. all 50:
 
-## File Descriptions
+```
+python3 extract_pcs_for_clustering.py \
+  human_immune_health_atlas_full.h5ad \
+  human_immune_health_atlas_50pcs_clustering.h5ad \
+  50
+```
 
-- `setup_symlinks.sh`: Creates symlinks to the `PHM.py`, `PHMCluster.py`, and `distbn_helpers.py` files from the MNIST folder for use here.
-- `density_estimation.R`: Runs global ensemble density esstimation on the HIHA dataset
-- `profile_phm.py`: Runs the PHM algorithm based on the ensemble density estimate and produces time/memory usage estimates.
-- `generate_visualizations.py`: Produces cell-type and T/NK cell drill-down visualizations from the paper.
-- `config.py`: Points to R environment folders and sets up filenames.
-- `helpers.py`: Functions for loading R objects and constructing contingency tables based on the posterior matrix for the dendrogram visualizations.
+The script reads the source file selectively via `h5py` (only the cell
+index, the three annotation columns, and the requested PC slice) so it
+never loads the multi-GB expression matrices into memory, regardless of
+`n_pcs`.
+
+
+### 2.4 Generating PHM-ensemble input
+
+Use `h5ad_to_phm_rds.py` script to convert the extracted h5ad file into the data matrix file required by PHM-ensemble.
+
+
+```sh
+python3 h5ad_to_phm_rds.py human_immune_health_atlas_30pcs_clustering.h5ad  
+    human_immune_health_atlas_30pcs_X.rds --n-cols 30
+```
+
+The script reads the h5ad's `X`, which in this file is the 1,821,725 × 30 dense matrix of Harmony PCs (PC1 to PC30). 
+It writes the matrix as an R `.rds` file.
+
+- **Requirements:** only Python 3 with `h5py` and `numpy`. No R or `anndata` is needed; the script writes R's serialization format directly.
+- **Output:** a plain numeric matrix with 1,821,725 rows and 30 columns named PC1 to PC30, with no row names. The cell barcodes are left out to save space. The PHM code doesn't use them, and the row order matches the h5ad.
+
+
+Alternatively, using the following code in an interactive R session to obtain the same matrix:
+
+```r
+library(hdf5r)
+f <- H5File$new("human_immune_health_atlas_30pcs_clustering.h5ad", mode = "r")
+X <- f[["X"]]$read()
+f$close_all()
+if (nrow(X) == 30) X <- t(X)          # HDF5 readers in R may return it transposed
+colnames(X) <- paste0("PC", 1:30)
+stopifnot(dim(X) == c(1821725, 30), all(is.finite(X)))
+saveRDS(X, "human_immune_health_atlas_30pcs_X.rds")
+```
+
+
+
+## 3. Running PHM-ensemble
+
+### 3.1 Running on a single multicore machine
+
+
+
+| Step | Script |
+|---|---|
+| 1. Edit settings | `config.R` |
+| 2. Fit the 50 replicates in parallel, then combine them into the pooled fit | `launch.sh`, which calls `run_replicate.R` (each replicate runs `PHM::fitDensityReplicate()`) and then `run_combine.R` (runs `PHM::combineDensityReplicates()`) 
+
+The key running parameters are saved in `config.R`. Edit the file to ensure the input file path, PHM package path, and key parameters are correctly specified.
+
+Launch the PHM-ensemble procedure with 5 concurrent threads from the command line:
+
+```sh
+MAX_CONCURRENT=5  scripts/launch.sh config.R
+```
+
+
+`launch.sh` first checks that the code, data and required R packages are in place. It then runs the replicates as separate background `Rscript` processes, `MAX_CONCURRENT` at a time (by default, one per core). If every replicate succeeds, it runs the combine step. 
+
+Output:
+- `PHM_out/HIHA_PHM_results/replicate_001.rds` to `replicate_050.rds`: the replicate density fits.
+- `PHM_out/HIHA_phm_fit.rds`: the pooled PHM-ensemble fit.
+- `logs/replicate_<i>.log`: one log per replicate.
+
+
+### 3.2 Running on a Slurm system
+
+
+| Step | Script |
+|---|---|
+| 1. Edit settings (the same file as above) | `config.R` |
+| 2. Submit a 50-task array job (one replicate per task) and a combine job that starts only after every task succeeds | `submit.sh` |
+| 3. Job scripts | `replicate.sbatch`, `combine.sbatch` | 
+| 4. Fit one replicate per task, then pool the fits | 
+
+Copy `config.R` and `human_immune_health_atlas_30pcs_X.rds` to the cluster. In `replicate.sbatch` and `combine.sbatch`, replace the commented `# module load R` line with your cluster's R setup.
+
+ Adjust the resource request for your specific system either by editing the two `.sbatch` files, or through Slurm's input environment variables, which take precedence over the files' `#SBATCH` lines and apply to both jobs. 
+ 
+ Then, on a login node with R loaded:
+
+```sh
+export SBATCH_TIMELIMIT=24:00:00 SBATCH_MEM_PER_NODE=32G   # optional; or edit the .sbatch files
+MAX_CONCURRENT=50 bash scripts/submit.sh config.R
+```
+
+`submit.sh` reads `M` from `config.R`, submits both jobs and exits. `MAX_CONCURRENT` caps how many replicates run at once. Each task computes its own seed from `config.R`, so a failed task can be resubmitted alone and gives the same result.
+
+
+
+Output (paths relative to `PHM_run/`, as set in `config.R`):
+- `PHM_out/HIHA_PHM_results/replicate_001.rds` to `replicate_050.rds`: the replicate density fits.
+- `PHM_out/HIHA_phm_fit.rds`: the pooled PHM-ensemble fit.
+- `logs/replicate_<i>.log` and `logs/combine.log`: the job logs.
+
+Use an empty results folder for each new run. The combine step pools every `replicate_<i>.rds` it finds, including any left over from an earlier run.
+
+
+

@@ -1,14 +1,13 @@
 # double_ring_of_cliques_analysis.R
 #
 # The PHM-ensemble pipeline for the double-ring-of-cliques example (36
-# cliques / 2 rings). Uses fit_phm_ensemble() from methods_lib.R directly
-# -- the same function the six set-of-six examples use -- with its
-# default G = 1:25 search range. mclust_auto_extend() (also in
-# methods_lib.R, called internally by fit_phm_ensemble()) automatically
-# widens that range in steps of G_step=5, up to G_max=100, whenever BIC's
-# optimum sits at the boundary of what's been tried -- which is what lets
-# every replicate here still reach all 36 cliques starting from G=1:25,
-# without this script having to hardcode a wider range itself.
+# cliques / 2 rings). Uses PHM::fitPHMEnsemble() directly -- the same
+# function the six set-of-six examples use -- with its default G = 1:25
+# search range. The package automatically widens that range in steps of
+# GStep=5, up to GMax=100, whenever BIC's optimum sits at the boundary of
+# what's been tried -- which is what lets every replicate here still reach
+# all 36 cliques starting from G=1:25, without this script having to
+# hardcode a wider range itself.
 #
 # Each replicate's EM is seeded via mclust's own default hc()
 # initialization, under the session-wide mclust.options(hcModelName =
@@ -25,7 +24,7 @@
 # (or double_ring_of_cliques_sim.R directly) first if it isn't there yet.
 #
 # Writes double_ring_of_cliques_phm_result.pdf one directory up (i.e. to
-# ~/Dropbox/workspace/phm_ensemble/, alongside the Makefile -- not into
+# synthetic_data/, alongside the Makefile -- not into
 # analysis_scripts/ where this script itself lives), and prints two ARI
 # tables (PHM vs. Leiden) comparing both levels of ground-truth
 # structure: the fine 36-clique partition (`y`) and the coarse 2-ring
@@ -47,7 +46,7 @@ n <- nrow(X)
 trueK <- n_blobs
 label <- "double_ring_of_cliques"
 
-## ================= Stage 1+2: fit_phm_ensemble() -- default G=1:25, auto-extending =================
+## ================= Stage 1+2: fitPHMEnsemble() -- default G=1:25, auto-extending =================
 M <- ens_args$M
 rho <- ens_args$rho
 
@@ -55,7 +54,7 @@ cat(sprintf("n=%d, M=%d replicates, rho=%.2f (G starts at 1:25, auto-extends if 
 cat(sprintf("START %s\n", format(Sys.time())))
 
 t_start <- Sys.time()
-phm <- fit_phm_ensemble(X, M = M, rho = rho, label = label)
+phm <- fitPHMEnsemble(X, M = M, rho = rho, label = label)
 total_dt <- as.numeric(Sys.time() - t_start, units = "secs")
 cat(sprintf("STAGE1_2_DONE  total_components=%d  total_time=%.1fs\n", length(phm$paramsList), total_dt))
 

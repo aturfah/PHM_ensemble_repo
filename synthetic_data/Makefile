@@ -16,11 +16,11 @@
 #                  The PHM ensemble's M (replicates) and rho (subsample
 #                  fraction) can be overridden on the command line, e.g.:
 #                    make analysis M=10 RHO=0.5
-#                  Defaults (M=5, RHO=1.0) match fit_phm_ensemble()'s own
+#                  Defaults (M=5, RHO=1.0) match PHM::fitPHMEnsemble()'s own
 #                  defaults, and also what you get running a single
 #                  analysis_scripts/*_analysis.R directly with no arguments.
 #                  (double_ring_of_cliques_analysis.R also calls
-#                  fit_phm_ensemble() and honors the same --M=/--rho=
+#                  PHM::fitPHMEnsemble() and honors the same --M=/--rho=
 #                  flags; it additionally writes
 #                  double_ring_of_cliques_phm_result.pdf one directory up
 #                  from analysis_scripts/, i.e. right here.)
@@ -36,7 +36,7 @@ RESULTS_FILE := analysis_results.txt
 
 # PHM ensemble parameters for `make analysis`, overridable on the command
 # line (e.g. `make analysis M=10 RHO=0.5`). Defaults match
-# fit_phm_ensemble()'s own defaults (M=5, rho=1.0).
+# PHM::fitPHMEnsemble()'s own defaults (M=5, rho=1.0).
 M   ?= 5
 RHO ?= 1.0
 

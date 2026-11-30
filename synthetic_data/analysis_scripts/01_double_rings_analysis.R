@@ -15,7 +15,7 @@ label <- "double_rings"
 cat(sprintf("\n===== Double Rings (n=%d, true K=%d, M=%d, rho=%.2f) =====\n",
             nrow(X), trueK, ens_args$M, ens_args$rho))
 
-phm <- fit_phm_ensemble(X, M = ens_args$M, rho = ens_args$rho, label = label)
+phm <- fitPHMEnsemble(X, M = ens_args$M, rho = ens_args$rho, label = label)
 r_phm <- phm_partition(phm, X, y, trueK)
 
 r_km <- run_kmeanspp(X, y, trueK)

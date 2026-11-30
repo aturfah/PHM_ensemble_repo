@@ -27,7 +27,7 @@ X <- Xc %*% pca$v[, 1:4]
 cat(sprintf("\n===== High-Dim Overlap (n=%d, d_raw=%d -> 4 PCs, true K=%d, M=%d, rho=%.2f) =====\n",
             nrow(X), ncol(X_raw), trueK, ens_args$M, ens_args$rho))
 
-phm <- fit_phm_ensemble(X, M = ens_args$M, rho = ens_args$rho, label = label)
+phm <- fitPHMEnsemble(X, M = ens_args$M, rho = ens_args$rho, label = label)
 r_phm <- phm_partition(phm, X, y, trueK)
 
 r_km <- run_kmeanspp(X, y, trueK)

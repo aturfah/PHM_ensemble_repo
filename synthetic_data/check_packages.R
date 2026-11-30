@@ -13,8 +13,8 @@
 cran_pkgs <- c(
   "RANN",    # 04_two_spirals_sim.R only -- a nearest-neighbor distance
              # diagnostic, not used to generate the data itself
-  "mclust",  # methods_lib.R: density estimation backing fit_phm_ensemble()
-             # and run_mclust_fixed()
+  "mclust",  # methods_lib.R: run_mclust_fixed(); also used by PHM's
+             # fitPHMEnsemble()
   "dbscan",  # methods_lib.R: run_hdbscan_widest_plateau(),
              # run_optics_widest_plateau()
   "igraph",     # methods_lib.R: run_leiden_grid()
@@ -24,7 +24,8 @@ cran_pkgs <- c(
 )
 
 github_pkgs <- list(
-  PHM = "aturfah/PHM"   # methods_lib.R: fit_phm_ensemble(), phm_partition() --
+  PHM = "aturfah/PHM"   # fitPHMEnsemble() (analysis scripts) and
+                        # recoverGroupsv2() (methods_lib.R: phm_partition()) --
                         # the Distinguishability Criterion / PHM algorithms,
                         # not on CRAN
 )
@@ -33,6 +34,15 @@ is_installed <- function(pkg) requireNamespace(pkg, quietly = TRUE)
 
 missing_cran   <- Filter(Negate(is_installed), cran_pkgs)
 missing_github <- Filter(function(pkg) !is_installed(pkg), names(github_pkgs))
+
+## An older PHM without the ensemble functions counts as missing: the
+## analysis scripts call PHM::fitPHMEnsemble().
+if (is_installed("PHM") &&
+    !exists("fitPHMEnsemble", envir = asNamespace("PHM"), inherits = FALSE)) {
+  cat(sprintf("PHM %s is installed but has no fitPHMEnsemble(); it needs updating.\n\n",
+              as.character(utils::packageVersion("PHM"))))
+  missing_github <- union(missing_github, "PHM")
+}
 
 cat(sprintf("R found: %s\n", R.version.string))
 cat(sprintf("Checked %d CRAN package(s) and %d GitHub package(s) ",
