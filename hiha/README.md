@@ -126,6 +126,17 @@ saveRDS(X, "human_immune_health_atlas_30pcs_X.rds")
 
 ## 3. Running PHM-ensemble
 
+The following scripts are required for running PHM-ensemble, which are all included in the `PHM` package:
+
+| Script | Repo location |
+|---|---|
+| `launch.sh` | `/path/to/PHM/inst/ensemble/parallel_run/single_machine/launch.sh` |
+| `submit.sh` | `/path/to/PHM/inst/ensemble/parallel_run/slurm_array/submit.sh` |
+| `run_replicate.R` | `/path/to/PHM/inst/ensemble/parallel_run/run_replicate.R` |
+| `run_combine.R` | `/path/to/PHM/inst/ensemble/parallel_run/run_combine.R` |
+
+
+
 ### 3.1 Running on a single multicore machine
 
 
@@ -140,7 +151,7 @@ The key running parameters are saved in `config.R`. Edit the file to ensure the 
 Launch the PHM-ensemble procedure with 5 concurrent threads from the command line:
 
 ```sh
-MAX_CONCURRENT=5  scripts/launch.sh config.R
+MAX_CONCURRENT=5  /path/to/PHM/inst/ensemble/parallel_run/single_machine/launch.sh config.R
 ```
 
 
@@ -170,7 +181,7 @@ Copy `config.R` and `human_immune_health_atlas_30pcs_X.rds` to the cluster. In `
 
 ```sh
 export SBATCH_TIMELIMIT=24:00:00 SBATCH_MEM_PER_NODE=32G   # optional; or edit the .sbatch files
-MAX_CONCURRENT=50 bash scripts/submit.sh config.R
+MAX_CONCURRENT=50 bash /path/to/PHM/inst/ensemble/parallel_run/slurm_array/submit.sh config.R
 ```
 
 `submit.sh` reads `M` from `config.R`, submits both jobs and exits. `MAX_CONCURRENT` caps how many replicates run at once. Each task computes its own seed from `config.R`, so a failed task can be resubmitted alone and gives the same result.
