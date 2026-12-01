@@ -196,4 +196,89 @@ Output (paths relative to `PHM_run/`, as set in `config.R`):
 Use an empty results folder for each new run. The combine step pools every `replicate_<i>.rds` it finds, including any left over from an earlier run.
 
 
+## 4. Load result to PHM Explorer
 
+The heatmap and dendrogram generated from the PHM-ensemble fit, `HIHA_phm_fit` can be directly loaded into the PHM Explorer:
+```
+/path/to/PHM/PHM_Explorer/r/view_in_explorer.R HIHA_phm_fit.rds
+```
+
+To correspond the PHM-ensemble fit to the provided annotations, you need to prepare the data files that PHM Explorer needs for the scatter panel. The script `scripts/make_explorer_scatter_data.R` reads the clustering data from the orignal clustering AnnData (`.h5ad`) file with annotations, takes a random subsample of cells, computes a 2D UMAP of that subsample, and writes two `.rds` files. 
+
+### 4.1 Usage
+
+```
+Rscript scripts/make_explorer_scatter_data.R <clustering.h5ad> <fit.rds> <n_sub> \
+        [--seed=2026] [--annotation=AIFI_L2] [--out_dir=.]
+```
+
+Example for the HIHA data, run from the `HIHA` folder:
+
+```
+Rscript scripts/make_explorer_scatter_data.R \
+        input/human_immune_health_atlas_30pcs_clustering.h5ad \
+        PHM_out/HIHA_phm_fit.rds \
+        50000 --out_dir=explorer
+```
+
+Relative paths are resolved against the current directory, make sure they are specified correctly. 
+
+#### 4.1.1 Requirements
+
+- R packages `hdf5r` (reads the `.h5ad`) and `uwot` (computes the UMAP): `install.packages(c("hdf5r", "uwot"))`.
+- The PHM package is not needed for this script.
+- Memory: the full data matrix is loaded once. For the HIHA file (1,821,725 cells × 30 PCs) that is about 440 MB, plus the UMAP's working memory for the subsample.
+
+The script checks for the packages, the input files and the output directory before doing any work, and stops with a list of whatever is missing.
+
+### 4.2 Inputs
+
+| Argument | Description |
+|---|---|
+| `<clustering.h5ad>` | The data the PHM fit was run on, as an AnnData file. `X` must be a dense cells × features matrix (for HIHA, the 30 Harmony PCs). `obs` must have a cell index (the barcodes) and may hold categorical annotation columns such as `AIFI_L1`, `AIFI_L2` and `AIFI_L3`. |
+| `<fit.rds>` | The saved `PHMv2()` or PHM-ensemble fit. It is only used to check that `X` has the same number of columns as the fit has dimensions. The script stops if they differ. |
+| `<n_sub>` | Number of cells to keep. The script draws a simple random sample without replacement and keeps the cells in their original order. A value equal to or larger than the number of cells keeps every cell. |
+
+### 4.3 Options
+
+| Option | Default | Description |
+|---|---|---|
+| `--seed=` | `2026` | Random seed for both the subsample and the UMAP. The same seed and `n_sub` give the same cells. |
+| `--annotation=` | `AIFI_L1` | The categorical `obs` column shown in the Explorer's annotation panel, which colors each cell by its category. It must be one of the file's categorical columns; the error message lists them. Use `--annotation=none` to leave the panel out. |
+| `--out_dir=` | current directory | Folder for the two output files. It must already exist. |
+
+The UMAP settings are set at the top of the script, not on the command line: `n_neighbors = 30`, `min_dist = 0.3`, and one thread fewer than the machine has cores. The UMAP is computed on all columns of the subsample's `X`.
+
+### 4.4 Outputs
+
+Both files are named after the `.h5ad` file and the number of cells kept, for example `human_immune_health_atlas_30pcs_clustering_sub50000_X.rds`.
+
+#### `<name>_sub<n>_X.rds`
+
+A numeric matrix with one row per kept cell and one column per feature (for HIHA, 50,000 × 30). Row names are the cell barcodes. Rows keep the order they have in the `.h5ad`. This is the `X` the Explorer uses to compute each cell's posterior probabilities under the fit.
+
+#### `<name>_sub<n>_xy.rds`
+
+A data frame with the same rows in the same order:
+
+| Column | Content |
+|---|---|
+| `id` | Cell barcode, identical to `rownames(X)`. `view_in_explorer.R` checks this to confirm the two files line up. |
+| `x`, `y` | UMAP coordinates, used to place each cell in the scatter panel. |
+| `annotation` | The column chosen with `--annotation` (absent with `--annotation=none`). |
+| `full_row` | The cell's 1-based row in the `.h5ad`, so the subsample can be matched back to the full data or to results computed on all cells. |
+| `AIFI_L1`, `AIFI_L2`, ... | Every categorical `obs` column, as factors. |
+
+The data frame also carries a `settings` attribute recording the input paths, cell counts, seed, annotation column, UMAP settings and creation time: `attr(readRDS("..._xy.rds"), "settings")`.
+
+### 4.5 Next step
+
+When it finishes, the script prints the command that builds the Explorer page:
+
+```
+Rscript /path/to/PHM_Explorer/r/view_in_explorer.R <fit.rds> --scatter <name>_sub<n>_X.rds --reference=<name>_sub<n>_xy.rds
+```
+
+That command exports the fit with the subsample's posteriors, builds a standalone HTML page next to the fit, and opens it.
+
+![image_example](phm_explorer.png)
