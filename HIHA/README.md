@@ -216,8 +216,8 @@ Example for the HIHA data, run from the `HIHA` folder:
 
 ```
 Rscript scripts/make_explorer_scatter_data.R \
-        input/human_immune_health_atlas_30pcs_clustering.h5ad \
-        PHM_out/HIHA_phm_fit.rds \
+        /human_immune_health_atlas_30pcs_clustering.h5ad \
+        HIHA_phm_fit.rds \
         50000 --out_dir=explorer
 ```
 
@@ -282,3 +282,111 @@ Rscript /path/to/PHM_Explorer/r/view_in_explorer.R <fit.rds> --scatter <name>_su
 That command exports the fit with the subsample's posteriors, builds a standalone HTML page next to the fit, and opens it.
 
 ![image_example](phm_explorer.png)
+
+
+
+## 5. Post-clustering analysis
+
+### 5.1 Per-cell cluster posteriors from a PHM-ensemble fit
+
+
+`scripts/phm_posteriors.py` computes, for every cell, the posterior probability of each cluster at a chosen cut of the PHM merge tree ($K$ clusters). A cluster's posterior is the sum of the posteriors of the pooled mixture components it contains:
+
+
+#### 5.1.1 Requirements
+
+- Python 3 with `numpy`, `scipy` and `rdata` (version 0.11 or later, which can write `.rds` files). R is not needed.
+- `phm_ari_vs_K.py` in the same folder. `phm_posteriors.py` imports its functions for reading the fit and replaying the merge tree.
+
+#### 5.1.2 Inputs
+
+| Argument | What it is |
+|---|---|
+| `--fit` | The pooled PHM-ensemble fit (`HIHA_phm_fit.rds`), as written by `run_combine.R` |
+| `--data` | The data matrix for clustering (`human_immune_health_atlas_30pcs_X.rds`) |
+| `--K` | The number of clusters at which to cut the tree |
+| `--out` | Output `.rds` file |
+
+#### 5.1.3 Usage
+
+```sh
+python3 scripts/phm_posteriors.py --fit HIHA_phm_fit.rds \
+    --data human_immune_health_atlas_30pcs_X.rds --K 60 \
+    --out HIHA_phm_posteriors_K60.rds
+```
+
+#### 5.1.4 Output
+
+An `.rds` file holding a named list:
+
+| Element | Contents |
+|---|---|
+| `posterior` | N × K matrix; column c is cluster c, and each row sums to 1 |
+| `map_label` | Length-N integer vector: each cell's maximum a posteriori (MAP) cluster, 1 to K |
+| `cluster_map` | K × (K − 1) integer matrix. Column k gives, for each of the K clusters, the cluster it belongs to at the coarser cut with k clusters (column 1 is all 1s) |
+| `component_cluster` | For each pooled mixture component, the cluster (1 to K) it belongs to |
+| `K` | The cut used |
+
+
+#### 5.1.5 Getting coarser cuts from one file
+
+PHM clusters are nested: every cluster at a coarser cut is a union of clusters at a finer cut. So the posteriors at any K′ < K are exact column sums of the K-cut matrix, and one file covers every coarser cut. In R:
+
+```r
+post <- readRDS("HIHA_phm_posteriors_K60.rds")
+Kc   <- 20
+P20  <- post$posterior %*% outer(post$cluster_map[, Kc], seq_len(Kc), "==")   # N x 20 posteriors
+lab20 <- max.col(P20, ties.method = "first")                                  # MAP labels at K = 20
+```
+
+
+
+
+### 5.2 Computing ARI against reference annotations
+
+
+
+Run `phm_ari_vs_K_from_post.py` to measures= how well the PHM-ensemble clusters match the AIFI cell type labels at each cut of the merge tree. 
+It requires per-cell cluster posteriors at the maximum K value to be considered, which should be pre-computed by `phm_posteriors.py`.
+The script outputs a table of ARI against K and plots it.
+
+#### 5.2.1 Requirements
+
+Python 3 with `numpy`, `pandas`, `scikit-learn`, `matplotlib`, `rdata` and `h5py`. R is not needed.
+
+```sh
+pip install numpy pandas scikit-learn matplotlib rdata h5py
+```
+
+#### 5.2.2 Inputs
+
+| Argument | What it is |
+|---|---|
+| `--post` | Required. Posteriors from `phm_posteriors.py` (`.rds`). For a file split into column parts, such as the K = 60 posteriors, give all parts in order, with part 1 first (it holds `cluster_map` and `K`) |
+| `--data` | Required. The original clustering file (`human_immune_health_atlas_30pcs_clustering.h5ad`). Its `obs` holds the `AIFI_L1`, `AIFI_L2` and `AIFI_L3` labels, in the same cell order as the posteriors |
+| `--level` | Optional. Reference annotation to be compared: `AIFI_L1` (default), `AIFI_L2` or `AIFI_L3` |
+| `--kmin` | Optional. Smallest K to evaluate (default 2) |
+| `--kmax` | Optional. Largest K to evaluate (default: the K stored in the posterior file) |
+
+#### 5.2.3 Usage
+
+Run from the folder where you want the outputs, for example `HIHA/PHM_analysis/post_analysis/`. Using the K = 60 posteriors, this evaluates K = 2 to 60 against AIFI_L2:
+
+```sh
+python3 scripts/phm_ari_vs_K_from_post.py \
+    --post HIHA_phm_posteriors_K60.rds  \
+    --data human_immune_health_atlas_30pcs_clustering.h5ad --level AIFI_L2
+```
+
+The script prints the number of cells and cell types it read, the ARI at each K, and the best K. 
+
+
+#### 5.2.4 Outputs
+
+Written to the current directory, with `<L>` = `L1`, `L2` or `L3`:
+
+| File | Contents |
+|---|---|
+| `phm_ari_<L>_by_K.csv` | One row per K: `K`, `nonempty_clusters` (clusters with at least one cell), `ARI`, `n_cells` |
+| `phm_ari_<L>_by_K.pdf` | ARI against K: vector PDF |
+
