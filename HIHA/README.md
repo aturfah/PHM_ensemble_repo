@@ -68,7 +68,7 @@ Extracted outputfile : `human_immune_health_atlas_30pcs_clustering.h5ad`
 - **`uns`** — provenance metadata: source file path, which embedding and
   how many PCs were pulled, and a note on what was dropped (see below).
 
-
+**A copy of the clustering data file can be downloaded from [here](https://tinyurl.com/4p6w2uw4)**.
 
 ### 2.3 Regenerating or changing the extract
 
@@ -194,6 +194,10 @@ Output (paths relative to `PHM_run/`, as set in `config.R`):
 - `logs/replicate_<i>.log` and `logs/combine.log`: the job logs.
 
 Use an empty results folder for each new run. The combine step pools every `replicate_<i>.rds` it finds, including any left over from an earlier run.
+
+
+**For reference, a copy of the merged PHM result file `HIHA_PHM_fit.rds` can be downloaded from [here](https://tinyurl.com/4p6w2uw4)**
+
 
 
 ## 4. Load result to PHM Explorer
