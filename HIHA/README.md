@@ -300,7 +300,6 @@ That command exports the fit with the subsample's posteriors, builds a standalon
 #### 5.1.1 Requirements
 
 - Python 3 with `numpy`, `scipy` and `rdata` (version 0.11 or later, which can write `.rds` files). R is not needed.
-- `phm_ari_vs_K.py` in the same folder. `phm_posteriors.py` imports its functions for reading the fit and replaying the merge tree.
 
 #### 5.1.2 Inputs
 
