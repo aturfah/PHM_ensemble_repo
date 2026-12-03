@@ -30,8 +30,8 @@
 ##                           <every categorical obs column> (e.g. AIFI_L1..L3)
 ##
 ## Then:
-##   Rscript PHM_Explorer/r/view_in_explorer.R <fit.rds> <base>_sub<n>_X.rds \
-##           --scatter=<base>_sub<n>_xy.rds
+##   Rscript PHM_Explorer/r/view_in_explorer.R <fit.rds> \
+##           --scatter=<base>_sub<n>_X.rds --reference=<base>_sub<n>_xy.rds
 ##
 ## Needs R packages hdf5r and uwot (install.packages(c("hdf5r", "uwot"))).
 
@@ -154,4 +154,4 @@ saveRDS(xy, xyPath)
 stamp("wrote %s (%d x %d matrix)", xPath, nrow(X), ncol(X))
 stamp("wrote %s (%d rows: %s)", xyPath, nrow(xy), paste(names(xy), collapse = ", "))
 stamp("done in %.1f min. Next:", as.numeric(difftime(Sys.time(), t0, units = "mins")))
-cat(sprintf("  Rscript PHM_Explorer/r/view_in_explorer.R %s %s --scatter=%s\n", fitPath, xPath, xyPath))
+cat(sprintf("  Rscript PHM_Explorer/r/view_in_explorer.R %s --scatter=%s --reference=%s\n", fitPath, xPath, xyPath))

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """ARI between PHM hierarchy cuts and AIFI labels, from precomputed posteriors.
 
-A simplified version of phm_ari_vs_K.py. It does not touch the PHM fit: it
-starts from the per-cell cluster posteriors at one cut Kmax, saved by
+
+It starts from the per-cell cluster posteriors at one cut Kmax, saved by
 phm_posteriors.py. Because PHM clusters are nested, the posteriors at any
 K <= Kmax are column sums of the Kmax posteriors (using the file's
 `cluster_map`). Each cell is assigned to its highest-posterior cluster at

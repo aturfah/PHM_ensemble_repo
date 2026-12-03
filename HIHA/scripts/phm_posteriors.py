@@ -36,7 +36,59 @@ import time
 
 import numpy as np
 
-from phm_ari_vs_K import load_fit, memberships, group_by_covariance
+
+def as_vec(x):
+    return np.asarray(x).ravel()
+
+
+def load_fit(path):
+    """Pooled components (weights, means, covariances) and merge sequence of a PHMv2 fit .rds."""
+    import rdata
+    fit = rdata.read_rds(path, default_encoding="utf8")
+    P = fit["paramsList"]
+    prob = np.array([float(as_vec(p["prob"])[0]) for p in P])
+    mean = np.stack([as_vec(p["mean"]) for p in P]).astype(np.float64)
+    var = [np.asarray(p["var"])[:, :, 0].astype(np.float64) for p in P]
+    merges = []
+    for m in fit["mergeComps"]:
+        v = np.ma.getdata(np.asarray(m)).ravel()
+        merges.append(None if v.size < 2 else (int(v[0]), int(v[1])))
+    return prob, mean, var, merges
+
+
+def memberships(merges, n_comp, Ks):
+    """Replay PHMv2's merges. Returns {K: list of component-index lists}.
+
+    mergeComps[[K]] = c(i, j) (1-based, positions in the current cluster
+    list) is the merge that takes K clusters to K - 1; cluster j is folded
+    into cluster i and removed, exactly as in PHMv2().
+    """
+    tracker = [[k] for k in range(n_comp)]
+    want, out = set(Ks), {}
+    for K in range(n_comp, 1, -1):
+        if K in want:
+            out[K] = [list(t) for t in tracker]
+        i, j = merges[K - 1]
+        tracker[i - 1] = tracker[i - 1] + tracker[j - 1]
+        del tracker[j - 1]
+    if 1 in want:
+        out[1] = [list(t) for t in tracker]
+    return out
+
+
+def group_by_covariance(var):
+    """Components sharing one covariance (one EEE replicate) are evaluated together."""
+    groups, keys = [], []
+    for k, v in enumerate(var):
+        for g, v0 in zip(groups, keys):
+            if v.shape == v0.shape and np.array_equal(v, v0):
+                g.append(k)
+                break
+        else:
+            groups.append([k])
+            keys.append(v)
+    return [np.array(g) for g in groups], keys
+
 
 
 def posteriors(X, prob, mean, var, comp_cluster, K, batch=15000):

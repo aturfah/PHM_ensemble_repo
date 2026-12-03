@@ -204,7 +204,7 @@ Use an empty results folder for each new run. The combine step pools every `repl
 
 The heatmap and dendrogram generated from the PHM-ensemble fit, `HIHA_phm_fit` can be directly loaded into the PHM Explorer:
 ```
-/path/to/PHM/PHM_Explorer/r/view_in_explorer.R HIHA_phm_fit.rds
+Rscript /path/to/PHM/PHM_Explorer/r/view_in_explorer.R HIHA_phm_fit.rds
 ```
 
 To correspond the PHM-ensemble fit to the provided annotations, you need to prepare the data files that PHM Explorer needs for the scatter panel. The script `scripts/make_explorer_scatter_data.R` reads the clustering data from the orignal clustering AnnData (`.h5ad`) file with annotations, takes a random subsample of cells, computes a 2D UMAP of that subsample, and writes two `.rds` files. 
@@ -280,7 +280,7 @@ The data frame also carries a `settings` attribute recording the input paths, ce
 When it finishes, the script prints the command that builds the Explorer page:
 
 ```
-Rscript /path/to/PHM_Explorer/r/view_in_explorer.R <fit.rds> --scatter <name>_sub<n>_X.rds --reference=<name>_sub<n>_xy.rds
+Rscript /path/to/PHM/PHM_Explorer/r/view_in_explorer.R <fit.rds> --scatter=<name>_sub<n>_X.rds --reference=<name>_sub<n>_xy.rds
 ```
 
 That command exports the fit with the subsample's posteriors, builds a standalone HTML page next to the fit, and opens it.
